@@ -58,18 +58,14 @@
                 <!-- Password -->
                 <div class="mb-4">
                     <label for="password" class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
-                    <input id="password" type="password" name="password" required autocomplete="new-password" 
-                        class="w-full px-5 py-3 rounded-xl border border-gray-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-sm outline-none shadow-sm placeholder-gray-400"
-                        placeholder="••••••••">
+                    <x-password-input id="password" name="password" required autocomplete="new-password" placeholder="••••••••" />
                     <x-input-error :messages="$errors->get('password')" class="mt-2" />
                 </div>
 
                 <!-- Confirm Password -->
                 <div class="mb-8">
                     <label for="password_confirmation" class="block text-sm font-semibold text-gray-700 mb-2">Confirm Password</label>
-                    <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" 
-                        class="w-full px-5 py-3 rounded-xl border border-gray-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-sm outline-none shadow-sm placeholder-gray-400"
-                        placeholder="••••••••">
+                    <x-password-input id="password_confirmation" name="password_confirmation" required autocomplete="new-password" placeholder="••••••••" />
                     <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
                 </div>
 

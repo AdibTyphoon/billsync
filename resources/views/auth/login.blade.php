@@ -61,16 +61,14 @@
                     <label for="email" class="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
                     <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus 
                         class="w-full px-5 py-3 rounded-xl border border-gray-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-sm outline-none shadow-sm placeholder-gray-400"
-                        placeholder="adib@gmail.com">
+                        placeholder="testing@gmail.com">
                     <x-input-error :messages="$errors->get('email')" class="mt-2" />
                 </div>
 
                 <!-- Password -->
                 <div class="mb-6">
                     <label for="password" class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
-                    <input id="password" type="password" name="password" required autocomplete="current-password" 
-                        class="w-full px-5 py-3 rounded-xl border border-gray-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-sm outline-none shadow-sm placeholder-gray-400"
-                        placeholder="••••••••">
+                    <x-password-input id="password" name="password" required autocomplete="current-password" placeholder="••••••••" />
                     <x-input-error :messages="$errors->get('password')" class="mt-2" />
                 </div>
 
