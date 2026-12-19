@@ -44,7 +44,7 @@
             @endif
 
             <!-- Page Content -->
-            <main class="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+            <main class="min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))]">
                 {{ $slot }}
             </main>
         </div>
