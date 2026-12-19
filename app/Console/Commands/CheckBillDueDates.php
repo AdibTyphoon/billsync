@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use App\Models\User;
 use App\Services\TelegramService;
+use App\Services\CronRunStatus;
 use Carbon\Carbon;
 
 class CheckBillDueDates extends Command
@@ -13,7 +14,7 @@ class CheckBillDueDates extends Command
     protected $signature = 'billsync:check-due';
     protected $description = 'Check for outstanding bills and send a Telegram notification 3 days before the due date.';
 
-    public function handle(TelegramService $telegram): int
+    public function handle(TelegramService $telegram, CronRunStatus $cron): int
     {
         if (! $telegram->isConfigured()) {
             $this->error('Telegram is not configured.');
@@ -72,6 +73,12 @@ class CheckBillDueDates extends Command
             $this->warn("Failed to send {$failures} notifications.");
         }
 
-        return $failures > 0 ? self::FAILURE : self::SUCCESS;
+        if ($failures > 0) {
+            return self::FAILURE;
+        }
+
+        $cron->recordSuccess();
+
+        return self::SUCCESS;
     }
 }

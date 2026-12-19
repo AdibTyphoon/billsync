@@ -96,7 +96,7 @@
                         <div>
                             <p class="mb-1 text-sm font-medium text-slate-500">System health status</p>
                             <h3 class="mt-2 text-xl font-bold tracking-tight text-slate-900">All Operational</h3>
-                            <p class="mt-1 text-xs text-slate-500">Latest cron job finished 2 mins ago.</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ $lastCronRun ? 'Latest cron job finished '.$lastCronRun->diffForHumans() : 'No cron job recorded yet' }}</p>
                         </div>
                         <span class="relative flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200">
                             <span class="absolute inline-flex h-full w-full rounded-full bg-emerald-400/30 motion-safe:animate-ping" aria-hidden="true"></span>

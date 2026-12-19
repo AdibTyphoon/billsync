@@ -24,6 +24,9 @@ return [
     */
     'default' => env('IMAP_DEFAULT_ACCOUNT', 'default'),
 
+    // Owner of the global mailbox for scheduled syncs when multiple users subscribe.
+    'sync_user_id' => env('IMAP_SYNC_USER_ID'),
+
     /*
     |--------------------------------------------------------------------------
     | Default date format

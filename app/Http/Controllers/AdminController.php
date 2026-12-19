@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CronRunStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
-    public function index()
+    public function index(CronRunStatus $cron)
     {
         // 1. Kira jumlah pengguna sebenar dari pangkalan data (Model User)
         $totalActiveUsers = \App\Models\User::count();
@@ -28,7 +29,9 @@ class AdminController extends Controller
         $pendingSubscriptions = collect();
             
         // 5. Hantar SEMUA data ke fail admin-portal.blade.php
-        return view('admin-portal', compact('billers', 'pendingSubscriptions', 'totalActiveUsers', 'parsingSuccessRate')); 
+        $lastCronRun = $cron->lastRun();
+
+        return view('admin-portal', compact('billers', 'pendingSubscriptions', 'totalActiveUsers', 'parsingSuccessRate', 'lastCronRun'));
     }
 
     public function store(Request $request)

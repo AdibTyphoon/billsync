@@ -12,7 +12,14 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        $schedule->command('billsync:check-due')->dailyAt('08:00');
+        $schedule->command('billsync:sync-emails')
+            ->dailyAt('07:30')
+            ->timezone(config('app.timezone'))
+            ->withoutOverlapping();
+
+        $schedule->command('billsync:check-due')
+            ->dailyAt('08:00')
+            ->timezone(config('app.timezone'));
     }
 
 
