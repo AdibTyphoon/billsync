@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Biller;
 use App\Services\CronRunStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class AdminController extends Controller
         $parsingSuccessRate = '99.1';
 
         // 3. Tarik semua senarai syarikat dari Master List
-        $billers = DB::table('billers')->get();
+        $billers = DB::table('billers')->get(['biller_id', 'biller_name', 'category', 'sender_email']);
         
         // 4. Tarik senarai langganan user yang berstatus 'pending'
         // $pendingSubscriptions = DB::table('user_billers')
@@ -41,42 +42,38 @@ class AdminController extends Controller
 
     public function store(Request $request)
     {
-        // Masukkan rekod syarikat baru ke dalam database utama
-        DB::table('billers')->insert([
-            'biller_name' => $request->biller_name,
-            'sender_email' => $request->email,
-            'category' => $request->category,
-            'created_at' => now(),
-            'updated_at' => now()
-        ]);
+        Biller::create($this->billerAttributes($request));
 
         return back()->with('success', 'New master biller successfully added to the system!');
     }
 
-    // Fungsi untuk Kemaskini (Update) Biller & Regex
     public function update(Request $request, $id)
     {
-        DB::table('billers')->where('biller_id', $id)->update([
-            'biller_name' => $request->biller_name,
-            'sender_email' => $request->email,
-            'category' => $request->category,
-            'amount_regex' => $request->amount_regex,
-            'date_regex' => $request->date_regex,
-            'updated_at' => now()
-        ]);
+        Biller::findOrFail($id)->update($this->billerAttributes($request));
 
-        return back()->with('success', 'Biller configuration and Regex rules updated successfully!');
+        return back()->with('success', 'Biller updated successfully!');
     }
 
-    // Fungsi untuk Padam (Delete) Biller
+    private function billerAttributes(Request $request): array
+    {
+        $data = $request->validate([
+            'biller_name' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'in:Utility,Subscription,Service,Telco'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+        ]);
+
+        return [
+            'biller_name' => $data['biller_name'],
+            'category' => $data['category'],
+            'sender_email' => $data['email'],
+        ];
+    }
+
     public function destroy($id)
     {
-        // 1. Padam langganan user (pivot) dulu supaya tak sangkut error Foreign Key
-        DB::table('user_billers')->where('biller_id', $id)->delete();
-        
-        // 2. Baru padam syarikat dari Master List
-        DB::table('billers')->where('biller_id', $id)->delete();
-            
+        // The foreign keys on user_billers and bills cascade on deletion.
+        Biller::findOrFail($id)->delete();
+
         return back()->with('success', 'Master Biller successfully deleted!');
     }
 
