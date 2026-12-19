@@ -6,7 +6,7 @@
         </a>
 
         <div class="flex min-w-0 items-center gap-3">
-            @if (auth()->id() == 1)
+            @if (auth()->user()?->isAdmin())
                 <a href="{{ route('admin-portal') }}"
                    class="hidden min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:inline-flex {{ request()->routeIs('admin-portal') ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
                     <svg class="h-4 w-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
@@ -29,7 +29,7 @@
                 <div id="account-menu" x-cloak x-show="accountOpen" x-transition
                      class="absolute right-0 z-50 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg shadow-slate-900/10">
                     <a href="{{ route('profile.edit') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">{{ __('Profile') }}</a>
-                    @if (auth()->id() == 1)
+                    @if (auth()->user()?->isAdmin())
                         <a href="{{ route('admin-portal') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:hidden">Admin Portal</a>
                     @endif
                     <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-slate-100 pt-1">

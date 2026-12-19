@@ -25,6 +25,14 @@ class BillSyncService
         return $host !== '' && $username !== '' && $username !== 'root@example.com' && $password !== '';
     }
 
+    public function isMailboxOwner(User $user): bool
+    {
+        $owner = config('imap.sync_user_id');
+
+        return (is_int($owner) || is_string($owner)) && ctype_digit((string) $owner)
+            && (int) $owner > 0 && (string) (int) $owner === (string) $user->getKey();
+    }
+
     /**
      * Sync the configured mailbox for this user's active biller subscriptions.
      *
@@ -33,6 +41,12 @@ class BillSyncService
     public function syncForUser(User $user): array
     {
         $summary = ['status' => 'success', 'new_count' => 0, 'skipped_count' => 0];
+        if (! $this->isMailboxOwner($user)) {
+            $summary['status'] = 'restricted';
+
+            return $summary;
+        }
+
         $client = null;
 
         try {

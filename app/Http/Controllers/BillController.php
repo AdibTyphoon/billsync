@@ -14,6 +14,10 @@ class BillController extends Controller
 
         $result = $sync->syncForUser(Auth::user());
 
+        if ($result['status'] === 'restricted') {
+            return back()->with('error', 'The shared IMAP mailbox is restricted to its configured owner. Please contact the administrator.');
+        }
+
         if ($result['status'] === 'no_subscriptions') {
             return back()->with('info', 'You have no active biller subscriptions to sync yet.');
         }

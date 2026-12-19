@@ -30,33 +30,21 @@ class SyncEmails extends Command
             return self::FAILURE;
         }
 
-        $users = User::query();
-        $mailboxOwner = null;
-        if ($userId !== null) {
-            $users->where('user_id', $userId);
-        } else {
-            $users->whereExists(function ($query) {
-                $query->selectRaw('1')
-                    ->from('user_billers')
-                    ->whereColumn('user_billers.user_id', 'users.user_id')
-                    ->where('user_billers.status', 'active');
-            });
+        $mailboxOwner = config('imap.sync_user_id');
+        if ((! is_int($mailboxOwner) && ! is_string($mailboxOwner))
+            || ! ctype_digit((string) $mailboxOwner) || (int) $mailboxOwner < 1) {
+            $this->error('Set IMAP_SYNC_USER_ID to the owner of the configured mailbox.');
 
-            $mailboxOwner = config('imap.sync_user_id');
-            if ($mailboxOwner !== null && $mailboxOwner !== '') {
-                if (! ctype_digit((string) $mailboxOwner) || (int) $mailboxOwner < 1) {
-                    $this->error('IMAP_SYNC_USER_ID must be a positive user ID.');
-
-                    return self::FAILURE;
-                }
-                $users->where('user_id', $mailboxOwner);
-            } elseif ((clone $users)->count() > 1) {
-                $this->error('Multiple users have active subscriptions. Set IMAP_SYNC_USER_ID to the owner of the configured mailbox.');
-
-                return self::FAILURE;
-            }
+            return self::FAILURE;
         }
 
+        if ($userId !== null && (int) $userId !== (int) $mailboxOwner) {
+            $this->error('Only the configured mailbox owner can sync this mailbox.');
+
+            return self::FAILURE;
+        }
+
+        $users = User::query()->where('user_id', (int) $mailboxOwner);
         $processed = $created = $skipped = $failures = 0;
         $users->chunkById(100, function ($batch) use ($sync, &$processed, &$created, &$skipped, &$failures) {
             foreach ($batch as $user) {
@@ -84,10 +72,8 @@ class SyncEmails extends Command
             }
         }, 'user_id');
 
-        if ($processed === 0 && ($userId !== null || ($mailboxOwner !== null && $mailboxOwner !== ''))) {
-            $this->error($userId !== null
-                ? 'User not found.'
-                : 'Configured mailbox owner was not found or has no active subscriptions.');
+        if ($processed === 0) {
+            $this->error('Configured mailbox owner was not found.');
 
             return self::FAILURE;
         }

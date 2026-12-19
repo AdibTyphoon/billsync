@@ -14,8 +14,7 @@ class CronRunStatus
     public function recordSuccess(): void
     {
         try {
-            // The file store persists across requests and CLI invocations.
-            Cache::store('file')->forever(self::KEY, now()->toIso8601String());
+            Cache::forever(self::KEY, now()->toIso8601String());
         } catch (Throwable $exception) {
             try {
                 Log::warning('Unable to record the BillSync cron completion time.');
@@ -28,7 +27,7 @@ class CronRunStatus
     public function lastRun(): ?Carbon
     {
         try {
-            $timestamp = Cache::store('file')->get(self::KEY);
+            $timestamp = Cache::get(self::KEY);
 
             return is_string($timestamp) ? Carbon::parse($timestamp) : null;
         } catch (Throwable $exception) {

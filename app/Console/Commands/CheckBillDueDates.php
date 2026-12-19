@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\TelegramService;
 use App\Services\CronRunStatus;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class CheckBillDueDates extends Command
 {
@@ -23,18 +24,40 @@ class CheckBillDueDates extends Command
         }
 
         $targetDate = Carbon::now()->addDays(3)->endOfDay();
+        $dayStart = now()->startOfDay();
 
         // Cari semua pengguna yang sudah menautkan Telegram
-        $users = User::whereNotNull('telegram_chat_id')->get();
+        $users = User::whereNotNull('telegram_chat_id')->whereNotNull('telegram_link_verified_at')->get();
         $count = 0;
         $failures = 0;
 
         foreach ($users as $user) {
+            if (trim((string) $user->telegram_chat_id) === '') {
+                continue;
+            }
             // Tarik tagihan yang belum dibayar berdasarkan kolom 'payment_status' = 'unpaid'
             // NOTA: Pastikan model User memiliki fungsi relationship bills()
             $dueBills = $user->bills()->where('payment_status', 'unpaid')
                              ->where('due_date', '<=', $targetDate)
                              ->get();
+
+            if ($dueBills->isEmpty()) {
+                continue;
+            }
+
+            // Claim each bill before sending. Retain the claim after timeouts too,
+            // since Telegram may have delivered the message despite the timeout.
+            $dueBills = $dueBills->filter(function ($bill) use ($user, $dayStart, $targetDate) {
+                return DB::table('bills')
+                    ->where('bill_id', $bill->getKey())
+                    ->where('user_id', $user->getKey())
+                    ->where('payment_status', 'unpaid')
+                    ->where('due_date', '<=', $targetDate)
+                    ->where(function ($query) use ($dayStart) {
+                        $query->whereNull('last_reminded_at')->orWhere('last_reminded_at', '<', $dayStart);
+                    })
+                    ->update(['last_reminded_at' => now()]) === 1;
+            });
 
             if ($dueBills->isEmpty()) {
                 continue;

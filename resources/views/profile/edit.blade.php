@@ -203,14 +203,12 @@
                     </section>
 
                     @if(session('success'))
-                        <div class="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 shadow-sm" role="status">
+                        <div id="telegram-feedback" style="scroll-margin-top: calc(5rem + env(safe-area-inset-top))" class="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 shadow-sm" role="status">
                             <svg class="h-5 w-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
                             {{ session('success') }}
                         </div>
-                    @endif
-
-                    @if(session('error'))
-                        <div class="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800 shadow-sm" role="alert">
+                    @elseif(session('error'))
+                        <div id="telegram-feedback" style="scroll-margin-top: calc(5rem + env(safe-area-inset-top))" class="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800 shadow-sm" role="alert">
                             <svg class="h-5 w-5 shrink-0 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                             {{ session('error') }}
                         </div>
@@ -229,40 +227,44 @@
 
                         <p class="mb-5 text-sm leading-6 text-slate-600">Receive billing notifications directly in your Telegram app.</p>
 
-                        @if(Auth::user()->telegram_chat_id)
-                            <div class="space-y-4">
-                                <div class="flex items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                                    <svg class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                    <div>
-                                        <p class="text-sm font-semibold text-emerald-800">Telegram Connected</p>
-                                        <p class="mt-1 text-xs text-emerald-700">Notifications are ready for this account.</p>
-                                    </div>
+                        @if(Auth::user()->telegram_chat_id && Auth::user()->telegram_link_verified_at)
+                            <div class="mb-4 flex items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+                                <svg class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                <div>
+                                    <p class="text-sm font-semibold text-emerald-800">Telegram Connected</p>
+                                    <p class="mt-1 text-xs text-emerald-700">Notifications are ready for this account.</p>
                                 </div>
-
-                                <a href="{{ url('/telegram/test') }}" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+                            </div>
+                            <form method="POST" action="{{ url('/telegram/test') }}" class="mb-4">
+                                @csrf
+                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
                                     <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.18-.08-.05-.19-.02-.27 0-.11.03-1.88 1.2-3.32 2.17-.21.14-.4.21-.57.21-.16 0-.38-.05-.62-.13-.39-.13-1.12-.34-1.52-.51-.53-.22-.76-.34-.72-.73.02-.19.14-.38.38-.59 1.5-1.01 5.03-2.48 7.08-3.32 3.37-1.39 4.07-1.63 4.52-1.64.1 0 .31.02.43.13.1.09.13.21.14.31-.01.04-.01.12-.02.25z"/></svg>
                                     Send test message
-                                </a>
-                            </div>
+                                </button>
+                            </form>
                         @else
-                            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                            <div class="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                                 <p class="text-sm font-semibold text-slate-800">Connect your Telegram account</p>
-                                <p class="mt-1 text-xs leading-5 text-slate-500">Start the BillSync bot, then verify the connection here to enable billing notifications.</p>
-                            </div>
-
-                            <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <a href="https://t.me/BillSyncBot?start={{ Auth::user()->id }}" target="_blank" rel="noopener noreferrer"
-                                   class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
-                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-xs font-bold">1</span>
-                                    Open bot &amp; click Start
-                                </a>
-                                <a href="{{ url('/telegram/sync') }}"
-                                   class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2">
-                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs font-bold">2</span>
-                                    Verify connection
-                                </a>
+                                <p class="mt-1 text-xs leading-5 text-slate-500">Tap Start in Telegram, then return here and press <strong>Verify connection</strong> within 15 minutes. The bot won't reply to Start. Once connected, select Send test message to check delivery.</p>
                             </div>
                         @endif
+
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <form method="POST" action="{{ url('/telegram/link') }}" target="_blank" rel="noopener noreferrer">
+                                @csrf
+                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-xs font-bold">1</span>
+                                    {{ Auth::user()->telegram_link_verified_at ? 'Reconnect bot' : 'Open Telegram & click Start' }}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url('/telegram/sync') }}">
+                                @csrf
+                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2">
+                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs font-bold">2</span>
+                                    Verify connection
+                                </button>
+                            </form>
+                        </div>
                     </section>
                 </div>
             </div>

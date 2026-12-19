@@ -21,7 +21,6 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'telegram_chat_id',
     ];
 
     /**
@@ -32,6 +31,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'telegram_link_token_hash',
     ];
 
     /**
@@ -42,8 +42,15 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'telegram_link_expires_at' => 'datetime',
+        'telegram_link_verified_at' => 'datetime',
     ];
     protected $primaryKey = 'user_id';
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
 
 public function linkedAccounts()
 {

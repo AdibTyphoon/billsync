@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('admin');
+    }
+
     public function index(CronRunStatus $cron)
     {
         // 1. Kira jumlah pengguna sebenar dari pangkalan data (Model User)
@@ -75,20 +80,21 @@ class AdminController extends Controller
         return back()->with('success', 'Master Biller successfully deleted!');
     }
 
-    // Luluskan langganan (Tukar pending jadi active)
-    // public function approve($id)
-    // {
-    //     DB::table('user_billers')->where('id', $id)->update([
-    //         'status' => 'active',
-    //         'updated_at' => now()
-    //     ]);
-    //     return back()->with('success', 'User subscription officially approved!');
-    // }
+    public function approve($id)
+    {
+        DB::table('user_billers')->where('id', $id)->update([
+            'status' => 'active',
+            'updated_at' => now(),
+        ]);
 
-    // Tolak langganan (Padam rekod dari user_billers)
-    // public function reject($id)
-    // {
-    //     DB::table('user_billers')->where('id', $id)->delete();
-    //     return back()->with('success', 'User subscription rejected and removed.');
-    // }
+        return back()->with('success', 'User subscription approved.');
+    }
+
+    public function reject($id)
+    {
+        DB::table('user_billers')->where('id', $id)->delete();
+
+        return back()->with('success', 'User subscription rejected.');
+    }
+
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use GuzzleHttp\Exception\RequestException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -16,9 +17,9 @@ class TelegramService
         return is_string($token) && trim($token) !== '';
     }
 
-    public function getUpdates(int|string|null $userId = null): array
+    public function getUpdates(int|string|null $userId = null, ?int $offset = null): array
     {
-        return $this->request('getUpdates', [], $userId);
+        return $this->request('getUpdates', $offset === null ? [] : ['offset' => $offset], $userId);
     }
 
     public function sendMessage(int|string|null $chatId, string $message, int|string|null $userId = null): array
@@ -44,16 +45,22 @@ class TelegramService
             $url = "https://api.telegram.org/bot{$token}/{$action}";
             $client = Http::timeout(10)
                 ->connectTimeout(5)
-                ->withOptions(['verify' => (bool) config('services.telegram.verify_ssl', true)]);
+                ->withOptions(['verify' => $this->certificateVerification()]);
 
             $response = $action === 'getUpdates'
-                ? $client->get($url)
+                ? $client->get($url, $data)
                 : $client->post($url, $data);
 
             if (! $response->successful() || $response->json('ok') !== true || ! is_array($response->json('result'))) {
-                $this->logFailure($action, $userId, 'api', $response->status());
+                $error = match ($response->status()) {
+                    401 => 'unauthorized',
+                    409 => 'conflict',
+                    429 => 'rate_limit',
+                    default => 'api',
+                };
+                $this->logFailure($action, $userId, $error, $response->status());
 
-                return ['ok' => false, 'error' => 'api'];
+                return ['ok' => false, 'error' => $error];
             }
 
             return ['ok' => true, 'result' => $response->json('result')];
@@ -62,10 +69,29 @@ class TelegramService
 
             return ['ok' => false, 'error' => 'connection'];
         } catch (Throwable $exception) {
-            $this->logFailure($action, $userId, 'unexpected');
+            $errno = $exception instanceof RequestException ? ($exception->getHandlerContext()['errno'] ?? null) : null;
+            $error = in_array($errno, [60, 77], true) ? 'certificate' : 'unexpected';
+            $this->logFailure($action, $userId, $error);
 
-            return ['ok' => false, 'error' => 'unexpected'];
+            return ['ok' => false, 'error' => $error];
         }
+    }
+
+    private function certificateVerification(): bool|string
+    {
+        $verify = (bool) config('services.telegram.verify_ssl', true);
+
+        // Standalone Windows PHP can use a different php.ini from Laragon's Apache.
+        if ($verify && PHP_OS_FAMILY === 'Windows' && app()->environment('local')
+            && ! ini_get('curl.cainfo') && ! ini_get('openssl.cafile')) {
+            $root = dirname(base_path(), 2);
+            $bundle = $root.'/etc/ssl/cacert.pem';
+            if (is_file($root.'/laragon.exe') && is_file($bundle)) {
+                return $bundle;
+            }
+        }
+
+        return $verify;
     }
 
     private function logFailure(string $action, int|string|null $userId, string $type, ?int $status = null): void

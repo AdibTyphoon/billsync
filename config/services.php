@@ -33,7 +33,8 @@ return [
 
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
-        'verify_ssl' => env('TELEGRAM_VERIFY_SSL', env('APP_ENV', 'production') !== 'local'),
+        'verify_ssl' => env('TELEGRAM_VERIFY_SSL', true),
+        'bot_username' => env('TELEGRAM_BOT_USERNAME', 'BillSyncBot'),
     ],
 
 ];
