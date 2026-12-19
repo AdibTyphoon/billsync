@@ -3,8 +3,8 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
 use App\Models\User;
+use App\Services\TelegramService;
 use Carbon\Carbon;
 
 class CheckBillDueDates extends Command
@@ -13,15 +13,20 @@ class CheckBillDueDates extends Command
     protected $signature = 'billsync:check-due';
     protected $description = 'Check for outstanding bills and send a Telegram notification 3 days before the due date.';
 
-    public function handle()
+    public function handle(TelegramService $telegram): int
     {
-        $token = env('TELEGRAM_BOT_TOKEN');
-        $today = Carbon::now()->startOfDay();
+        if (! $telegram->isConfigured()) {
+            $this->error('Telegram is not configured.');
+
+            return self::FAILURE;
+        }
+
         $targetDate = Carbon::now()->addDays(3)->endOfDay();
 
         // Cari semua pengguna yang sudah menautkan Telegram
         $users = User::whereNotNull('telegram_chat_id')->get();
         $count = 0;
+        $failures = 0;
 
         foreach ($users as $user) {
             // Tarik tagihan yang belum dibayar berdasarkan kolom 'payment_status' = 'unpaid'
@@ -49,15 +54,24 @@ class CheckBillDueDates extends Command
 
             $message .= "Please make your payment soon. Ignore this message if you have already paid.";
 
-            // Kirim pesan ke Telegram
-            Http::withoutVerifying()->post("https://api.telegram.org/bot{$token}/sendMessage", [
-                'chat_id' => $user->telegram_chat_id,
-                'text' => $message,
-            ]);
+            $result = $telegram->sendMessage($user->telegram_chat_id, $message, $user->getAuthIdentifier());
+            if ($result['ok']) {
+                $count++;
+            } else {
+                $failures++;
+                if ($result['error'] === 'connection') {
+                    $this->warn("Telegram is unreachable. Sent {$count} notifications before stopping.");
 
-            $count++;
+                    return self::FAILURE;
+                }
+            }
         }
 
-        $this->info("Notification successfully sent to {$count} users.");
+        $this->info("Notifications sent to {$count} users.");
+        if ($failures > 0) {
+            $this->warn("Failed to send {$failures} notifications.");
+        }
+
+        return $failures > 0 ? self::FAILURE : self::SUCCESS;
     }
 }
