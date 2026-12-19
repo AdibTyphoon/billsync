@@ -1,4 +1,6 @@
 <x-app-layout>
+    @include('profile.partials.telegram-toast')
+
     <div class="min-h-screen min-w-0 bg-slate-50 py-7 sm:py-10">
         <div class="mx-auto min-w-0 max-w-7xl px-4 sm:px-6 lg:px-8">
 
@@ -202,19 +204,9 @@
                         </div>
                     </section>
 
-                    @if(session('success'))
-                        <div id="telegram-feedback" style="scroll-margin-top: calc(5rem + env(safe-area-inset-top))" class="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 shadow-sm" role="status">
-                            <svg class="h-5 w-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                            {{ session('success') }}
-                        </div>
-                    @elseif(session('error'))
-                        <div id="telegram-feedback" style="scroll-margin-top: calc(5rem + env(safe-area-inset-top))" class="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800 shadow-sm" role="alert">
-                            <svg class="h-5 w-5 shrink-0 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            {{ session('error') }}
-                        </div>
-                    @endif
-
-                    <section class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-900/5 transition duration-200 hover:shadow-md sm:p-7">
+                    <section id="telegram-feedback" style="scroll-margin-top: calc(5rem + env(safe-area-inset-top))"
+                             x-data="{ pending: null }" @pageshow.window="pending = null"
+                             class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-900/5 transition duration-200 hover:shadow-md sm:p-7">
                         <div class="mb-4 flex flex-wrap items-center gap-3">
                             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
                                 <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.18-.08-.05-.19-.02-.27 0-.11.03-1.88 1.2-3.32 2.17-.21.14-.4.21-.57.21-.16 0-.38-.05-.62-.13-.39-.13-1.12-.34-1.52-.51-.53-.22-.76-.34-.72-.73.02-.19.14-.38.38-.59 1.5-1.01 5.03-2.48 7.08-3.32 3.37-1.39 4.07-1.63 4.52-1.64.1 0 .31.02.43.13.1.09.13.21.14.31-.01.04-.01.12-.02.25z"/></svg>
@@ -235,11 +227,14 @@
                                     <p class="mt-1 text-xs text-emerald-700">Notifications are ready for this account.</p>
                                 </div>
                             </div>
-                            <form method="POST" action="{{ url('/telegram/test') }}" class="mb-4">
+                            <form method="POST" action="{{ url('/telegram/test') }}" class="mb-4"
+                                  @submit="if (pending) { $event.preventDefault() } else { pending = 'test' }">
                                 @csrf
-                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
-                                    <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.18-.08-.05-.19-.02-.27 0-.11.03-1.88 1.2-3.32 2.17-.21.14-.4.21-.57.21-.16 0-.38-.05-.62-.13-.39-.13-1.12-.34-1.52-.51-.53-.22-.76-.34-.72-.73.02-.19.14-.38.38-.59 1.5-1.01 5.03-2.48 7.08-3.32 3.37-1.39 4.07-1.63 4.52-1.64.1 0 .31.02.43.13.1.09.13.21.14.31-.01.04-.01.12-.02.25z"/></svg>
-                                    Send test message
+                                <button type="submit" :disabled="pending !== null" :aria-busy="pending === 'test'"
+                                        class="disabled:cursor-wait disabled:opacity-75 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+                                    <svg x-show="pending !== 'test'" aria-hidden="true" class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.18-.08-.05-.19-.02-.27 0-.11.03-1.88 1.2-3.32 2.17-.21.14-.4.21-.57.21-.16 0-.38-.05-.62-.13-.39-.13-1.12-.34-1.52-.51-.53-.22-.76-.34-.72-.73.02-.19.14-.38.38-.59 1.5-1.01 5.03-2.48 7.08-3.32 3.37-1.39 4.07-1.63 4.52-1.64.1 0 .31.02.43.13.1.09.13.21.14.31-.01.04-.01.12-.02.25z"/></svg>
+                                    <span x-cloak x-show="pending === 'test'" aria-hidden="true" class="h-4 w-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"></span>
+                                    <span aria-live="polite" x-text="pending === 'test' ? 'Sending...' : 'Send test message'">Send test message</span>
                                 </button>
                             </form>
                         @else
@@ -257,11 +252,14 @@
                                     {{ Auth::user()->telegram_link_verified_at ? 'Reconnect bot' : 'Open Telegram & click Start' }}
                                 </button>
                             </form>
-                            <form method="POST" action="{{ url('/telegram/sync') }}">
+                            <form method="POST" action="{{ url('/telegram/sync') }}"
+                                  @submit="if (pending) { $event.preventDefault() } else { pending = 'sync' }">
                                 @csrf
-                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2">
-                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs font-bold">2</span>
-                                    Verify connection
+                                <button type="submit" :disabled="pending !== null" :aria-busy="pending === 'sync'"
+                                        class="disabled:cursor-wait disabled:opacity-75 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2">
+                                    <span x-show="pending !== 'sync'" aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs font-bold">2</span>
+                                    <span x-cloak x-show="pending === 'sync'" aria-hidden="true" class="h-4 w-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"></span>
+                                    <span aria-live="polite" x-text="pending === 'sync' ? 'Checking...' : 'Verify connection'">Verify connection</span>
                                 </button>
                             </form>
                         </div>

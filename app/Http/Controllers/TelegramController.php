@@ -84,7 +84,7 @@ class TelegramController extends Controller
 
         $user->refresh();
         if (! $user->telegram_link_token_hash && $user->telegram_link_verified_at) {
-            return to_route('profile.edit')->withFragment('telegram-feedback')->with('success', 'Telegram successfully linked!');
+            return to_route('profile.edit')->withFragment('telegram-feedback')->with('success', 'Telegram connected! Tap Send test message to verify delivery.');
         }
 
         if ($error !== null) {
@@ -142,7 +142,7 @@ class TelegramController extends Controller
             return $this->failureResponse($result['error'], 'Telegram could not send the message. Please check your linked chat and try again.');
         }
 
-        return to_route('profile.edit')->withFragment('telegram-feedback')->with('success', 'Test message successfully sent to Telegram!');
+        return to_route('profile.edit')->withFragment('telegram-feedback')->with('success', 'Test message sent! Check your Telegram app.');
     }
 
     private function failureResponse(string $error, string $fallback)

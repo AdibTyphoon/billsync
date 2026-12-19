@@ -49,14 +49,39 @@ class TelegramLinkTest extends TestCase
             ]]]);
 
         $this->post('/telegram/sync')->assertSessionHas('error');
+        $this->assertTelegramToast('No matching Start message yet.', 'alert');
         $this->assertNull($user->refresh()->telegram_link_verified_at);
         $this->assertSame('111', $user->telegram_chat_id);
         $this->post('/telegram/sync')->assertSessionHas('success')->assertRedirect(route('profile.edit').'#telegram-feedback');
         $this->assertSame('222', $user->refresh()->telegram_chat_id);
         $this->assertNotNull($user->telegram_link_verified_at);
         $this->assertNull($user->telegram_link_token_hash);
-        $this->get('/profile')->assertOk()->assertSee('Telegram Connected');
+        $this->assertTelegramToast('Telegram connected! Tap Send test message to verify delivery.', 'status');
+        $this->get('/profile')->assertOk()->assertSee('Telegram Connected')->assertDontSee('Dismiss Telegram notification');
         $this->post('/telegram/sync')->assertSessionHas('success');
         Http::assertSentCount(2);
+    }
+
+    public function test_test_message_shows_one_toast_for_each_result(): void
+    {
+        $user = User::factory()->create(['telegram_chat_id' => '222', 'telegram_link_verified_at' => now()]);
+        Http::fakeSequence()
+            ->push(['ok' => true, 'result' => ['message_id' => 1]])
+            ->push(['ok' => false, 'description' => 'private API details'], 403);
+
+        $this->actingAs($user)->post('/telegram/test')->assertSessionHas('success');
+        $this->assertTelegramToast('Test message sent! Check your Telegram app.', 'status');
+        $this->post('/telegram/test')->assertSessionHas('error');
+        $this->assertTelegramToast('Telegram could not send the message.', 'alert');
+        Http::assertSentCount(2);
+    }
+
+    private function assertTelegramToast(string $text, string $role): void
+    {
+        $page = $this->get('/profile')->assertOk()
+            ->assertSee('role="'.$role.'"', false)
+            ->assertSee('Dismiss Telegram notification')
+            ->assertDontSee('private API details');
+        $this->assertSame(1, substr_count($page->getContent(), $text));
     }
 }
