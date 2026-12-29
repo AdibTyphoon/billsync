@@ -240,7 +240,16 @@
                         @else
                             <div class="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                                 <p class="text-sm font-semibold text-slate-800">Connect your Telegram account</p>
-                                <p class="mt-1 text-xs leading-5 text-slate-500">Tap Start in Telegram, then return here and press <strong>Verify connection</strong> within 15 minutes. The bot won't reply to Start. Once connected, select Send test message to check delivery.</p>
+                                <p class="mt-1 text-xs leading-5 text-slate-500">
+                                    @if(config('services.telegram.webhook_enabled'))
+                                        Tap Start in Telegram within 15 minutes. The bot will reply as soon as you’re connected.
+                                        Return here and tap <strong>Verify connection</strong> to refresh your status.
+                                    @else
+                                        Tap Start in Telegram, then return here and press <strong>Verify connection</strong> within 15 minutes.
+                                        The bot won't reply to Start in this mode.
+                                    @endif
+                                    Once connected, select Send test message to check delivery.
+                                </p>
                             </div>
                         @endif
 

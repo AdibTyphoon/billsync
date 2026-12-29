@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\TelegramService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 
@@ -28,9 +30,36 @@ class TelegramController extends Controller
         return redirect()->away('https://t.me/'.$username.'?start='.$token);
     }
 
+    public function webhook(Request $request, TelegramService $telegram): JsonResponse
+    {
+        $secret = config('services.telegram.webhook_secret');
+        $provided = $request->header('X-Telegram-Bot-Api-Secret-Token');
+
+        if (! is_string($secret) || trim($secret) === '' || ! is_string($provided)
+            || ! hash_equals($secret, $provided)) {
+            return response()->json(['ok' => false], 403);
+        }
+
+        if (config('services.telegram.webhook_enabled')) {
+            $this->consumeLinkUpdate($request->json()->all(), $telegram);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
     public function sync(TelegramService $telegram)
     {
         $user = Auth::user();
+
+        if ($user && config('services.telegram.webhook_enabled')) {
+            // Telegram disables getUpdates while a webhook is registered.
+            $user->refresh();
+            $response = to_route('profile.edit')->withFragment('telegram-feedback');
+
+            return filled($user->telegram_chat_id) && $user->telegram_link_verified_at
+                ? $response->with('success', 'Telegram is connected!')
+                : $response->with('error', "Not connected yet. Tap Start in Telegram and wait for the bot's reply, then check again.");
+        }
 
         if (! $user || ! $telegram->isConfigured()) {
             return to_route('profile.edit')->withFragment('telegram-feedback')->with('error', 'Telegram linking is unavailable. Please contact the administrator.');
@@ -47,11 +76,11 @@ class TelegramController extends Controller
         try {
             // Process all pending users before acknowledging updates to Telegram.
             // A shared lock prevents concurrent pollers from advancing the offset.
-            $error = Cache::lock('billsync_telegram_updates', 90)->block(3, function () use ($telegram, $user) {
+            $error = Cache::lock('billsync_telegram_updates', 90)->block(3, function () use ($telegram) {
                 $offset = Cache::get('billsync_telegram_update_offset');
 
                 for ($page = 0; $page < 5; $page++) {
-                    $result = $telegram->getUpdates($user->getAuthIdentifier(), is_numeric($offset) ? (int) $offset : null);
+                    $result = $telegram->getUpdates(is_numeric($offset) ? (int) $offset : null);
                     if (! $result['ok']) {
                         return $result['error'];
                     }
@@ -94,29 +123,53 @@ class TelegramController extends Controller
         return to_route('profile.edit')->withFragment('telegram-feedback')->with('error', 'No matching Start message yet. Use the latest link from this page, tap Start in Telegram, then return here and select Verify connection.');
     }
 
-    private function consumeLinkUpdate(array $update): void
+    // Only webhook delivery sends a reply. Local polling consumes tokens silently.
+    private function consumeLinkUpdate(array $update, ?TelegramService $replyBot = null): void
     {
         $text = $update['message']['text'] ?? null;
         $chatId = $update['message']['chat']['id'] ?? null;
         $senderId = $update['message']['from']['id'] ?? null;
         $chatType = $update['message']['chat']['type'] ?? null;
 
-        if (! is_string($text) || ! preg_match('/\A\/start ([A-Za-z0-9_-]{64})\z/', trim($text), $match)
+        if (! is_string($text) || ! preg_match('/\A\/start(?:\s|\z)/', trim($text))
             || $chatType !== 'private' || (! is_int($chatId) && ! is_string($chatId))
             || (! is_int($senderId) && ! is_string($senderId))
-            || ! ctype_digit((string) $chatId) || (string) $chatId !== (string) $senderId) {
+            || ! preg_match('/\A[1-9][0-9]{0,15}\z/', (string) $chatId) || (string) $chatId !== (string) $senderId) {
             return;
         }
 
+        $text = trim($text);
+        if ($text === '/start') {
+            if ($replyBot) {
+                $linked = User::where('telegram_chat_id', (string) $chatId)
+                    ->whereNotNull('telegram_link_verified_at')->exists();
+                $replyBot->sendMessage($chatId, $linked
+                    ? 'Your Telegram is already connected to BillSync. You can manage notifications in your Profile page.'
+                    : "Please connect your account from the BillSync Profile page using 'Open Telegram & click Start'.");
+            }
+
+            return;
+        }
+
+        $linked = preg_match('/\A\/start ([A-Za-z0-9_-]{64})\z/', $text, $match)
+            && $this->consumeToken($match[1], (string) $chatId);
+
+        $replyBot?->sendMessage($chatId, $linked
+            ? 'BillSync connected! Your account is now linked and you will receive billing alerts here.'
+            : 'This link has expired or is invalid. Please return to BillSync Profile and tap Open Telegram & click Start again.');
+    }
+
+    private function consumeToken(string $token, string $chatId): bool
+    {
         // The conditional update consumes each token once, even with concurrent requests.
-        User::where('telegram_link_token_hash', hash('sha256', $match[1]))
+        return User::where('telegram_link_token_hash', hash('sha256', $token))
             ->where('telegram_link_expires_at', '>', now())
             ->update([
-                'telegram_chat_id' => (string) $chatId,
+                'telegram_chat_id' => $chatId,
                 'telegram_link_verified_at' => now(),
                 'telegram_link_token_hash' => null,
                 'telegram_link_expires_at' => null,
-            ]);
+            ]) === 1;
     }
 
     public function testMessage(TelegramService $telegram)
@@ -136,7 +189,7 @@ class TelegramController extends Controller
         }
 
         $message = "\u{1F389} Success! BillSync is now officially connected to your Telegram, {$user->name}.\n\nYou will start receiving bill due date notifications right here.";
-        $result = $telegram->sendMessage($user->telegram_chat_id, $message, $user->getAuthIdentifier());
+        $result = $telegram->sendMessage($user->telegram_chat_id, $message);
 
         if (! $result['ok']) {
             return $this->failureResponse($result['error'], 'Telegram could not send the message. Please check your linked chat and try again.');

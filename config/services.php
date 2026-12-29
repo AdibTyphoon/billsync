@@ -35,6 +35,8 @@ return [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'verify_ssl' => env('TELEGRAM_VERIFY_SSL', true),
         'bot_username' => env('TELEGRAM_BOT_USERNAME', 'BillSyncBot'),
+        'webhook_enabled' => (bool) env('TELEGRAM_WEBHOOK_ENABLED', false),
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
     ],
 
 ];

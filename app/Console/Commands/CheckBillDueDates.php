@@ -78,7 +78,7 @@ class CheckBillDueDates extends Command
 
             $message .= "Please make your payment soon. Ignore this message if you have already paid.";
 
-            $result = $telegram->sendMessage($user->telegram_chat_id, $message, $user->getAuthIdentifier());
+            $result = $telegram->sendMessage($user->telegram_chat_id, $message);
             if ($result['ok']) {
                 $count++;
             } else {

@@ -17,12 +17,32 @@ class TelegramService
         return is_string($token) && trim($token) !== '';
     }
 
-    public function getUpdates(int|string|null $userId = null, ?int $offset = null): array
+    public function setWebhook(string $url, string $secret): array
     {
-        return $this->request('getUpdates', $offset === null ? [] : ['offset' => $offset], $userId);
+        return $this->request('setWebhook', [
+            'url' => $url,
+            'secret_token' => $secret,
+            'allowed_updates' => ['message'],
+            'drop_pending_updates' => false,
+        ]);
     }
 
-    public function sendMessage(int|string|null $chatId, string $message, int|string|null $userId = null): array
+    public function getWebhookInfo(): array
+    {
+        return $this->request('getWebhookInfo', []);
+    }
+
+    public function deleteWebhook(): array
+    {
+        return $this->request('deleteWebhook', ['drop_pending_updates' => false]);
+    }
+
+    public function getUpdates(?int $offset = null): array
+    {
+        return $this->request('getUpdates', $offset === null ? [] : ['offset' => $offset]);
+    }
+
+    public function sendMessage(int|string|null $chatId, string $message): array
     {
         if (empty(trim((string) $chatId))) {
             return ['ok' => false, 'error' => 'missing_chat'];
@@ -31,10 +51,10 @@ class TelegramService
         return $this->request('sendMessage', [
             'chat_id' => $chatId,
             'text' => $message,
-        ], $userId);
+        ]);
     }
 
-    private function request(string $action, array $data, int|string|null $userId): array
+    private function request(string $action, array $data): array
     {
         if (! $this->isConfigured()) {
             return ['ok' => false, 'error' => 'configuration'];
@@ -45,33 +65,36 @@ class TelegramService
             $url = "https://api.telegram.org/bot{$token}/{$action}";
             $client = Http::timeout(10)
                 ->connectTimeout(5)
+                ->withoutRedirecting()
                 ->withOptions(['verify' => $this->certificateVerification()]);
 
-            $response = $action === 'getUpdates'
+            $response = in_array($action, ['getUpdates', 'getWebhookInfo'], true)
                 ? $client->get($url, $data)
                 : $client->post($url, $data);
 
-            if (! $response->successful() || $response->json('ok') !== true || ! is_array($response->json('result'))) {
+            $result = $response->json('result');
+            $valid = in_array($action, ['setWebhook', 'deleteWebhook'], true) ? $result === true : is_array($result);
+            if (! $response->successful() || $response->json('ok') !== true || ! $valid) {
                 $error = match ($response->status()) {
                     401 => 'unauthorized',
                     409 => 'conflict',
                     429 => 'rate_limit',
                     default => 'api',
                 };
-                $this->logFailure($action, $userId, $error, $response->status());
+                $this->logFailure($action, $error, $response->status());
 
                 return ['ok' => false, 'error' => $error];
             }
 
-            return ['ok' => true, 'result' => $response->json('result')];
+            return ['ok' => true, 'result' => $result];
         } catch (ConnectionException $exception) {
-            $this->logFailure($action, $userId, 'connection');
+            $this->logFailure($action, 'connection');
 
             return ['ok' => false, 'error' => 'connection'];
         } catch (Throwable $exception) {
             $errno = $exception instanceof RequestException ? ($exception->getHandlerContext()['errno'] ?? null) : null;
             $error = in_array($errno, [60, 77], true) ? 'certificate' : 'unexpected';
-            $this->logFailure($action, $userId, $error);
+            $this->logFailure($action, $error);
 
             return ['ok' => false, 'error' => $error];
         }
@@ -94,13 +117,12 @@ class TelegramService
         return $verify;
     }
 
-    private function logFailure(string $action, int|string|null $userId, string $type, ?int $status = null): void
+    private function logFailure(string $action, string $type, ?int $status = null): void
     {
         try {
             // HTTP exceptions and response bodies can contain the bot token.
             Log::warning('Telegram request failed.', [
                 'action' => $action,
-                'user_id' => $userId,
                 'type' => $type,
                 'http_status' => $status,
             ]);
