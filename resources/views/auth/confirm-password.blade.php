@@ -1,24 +1,18 @@
 <x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600">
-        {{ __('This is a secure area of the application. Please confirm your password before continuing.') }}
-    </div>
+    <x-slot:title>Confirm Password</x-slot:title>
+    <x-slot:description>For your security, enter your current password to continue.</x-slot:description>
 
-    <form method="POST" action="{{ route('password.confirm') }}">
+    <form method="POST" action="{{ route('password.confirm') }}" x-data="{ submitting: false }"
+          @submit="if (submitting) { $event.preventDefault() } else { submitting = true }"
+          @pageshow.window="submitting = false">
         @csrf
 
-        <!-- Password -->
-        <div>
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-password-input compact id="password" name="password" required autocomplete="current-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <div class="mb-8">
+            <label for="password" class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
+            <x-password-input id="password" name="password" required autocomplete="current-password" placeholder="••••••••" />
+            <x-input-error :messages="$errors->get('password')" class="mt-2" role="alert" />
         </div>
 
-        <div class="flex justify-end mt-4">
-            <x-primary-button>
-                {{ __('Confirm') }}
-            </x-primary-button>
-        </div>
+        <x-auth-submit pending="Confirming...">Confirm Password</x-auth-submit>
     </form>
 </x-guest-layout>
