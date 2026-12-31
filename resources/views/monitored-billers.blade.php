@@ -11,12 +11,12 @@
                 </div>
             @endif
 
-            @if (session('error'))
+            @if ($billerError = session('error') ?? $errors->first('biller_id'))
                 <div class="mb-6 flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 shadow-sm" role="alert">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 shadow-sm">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     </span>
-                    <p class="text-sm font-semibold">{{ session('error') }}</p>
+                    <p class="text-sm font-semibold">{{ $billerError }}</p>
                 </div>
             @endif
 
@@ -130,7 +130,9 @@
                                     </div>
 
                                     <div class="mt-5 border-t border-slate-100 pt-4">
-                                        <form action="{{ url('/billers/' . $biller->pivot_id) }}" method="POST" onsubmit="return confirm('Are you sure you want to stop monitoring {{ $biller->biller_name }}?');">
+                                        <form action="{{ url('/billers/' . $biller->pivot_id) }}" method="POST"
+                                              data-name="{{ $biller->biller_name }}"
+                                              onsubmit="return confirm('Are you sure you want to stop monitoring ' + this.dataset.name + '?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-white px-3 py-2 text-xs font-semibold text-rose-600 transition hover:border-rose-200 hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2">

@@ -79,50 +79,56 @@ class BillSyncService
             $messages = $appleMessages->merge($tnbMessages)->merge($unifiMessages);
 
             foreach ($messages as $message) {
-                $subject = mb_decode_mimeheader((string) $message->getSubject());
-                $senderEmail = $message->getFrom()[0]->mail ?? '';
-                $data = null;
-                $billerId = null;
+                try {
+                    $subject = mb_decode_mimeheader((string) $message->getSubject());
+                    $senderEmail = $message->getFrom()[0]->mail ?? '';
+                    $data = null;
+                    $billerId = null;
 
-                if (str_contains(strtolower($senderEmail), 'tnb.com.my') || str_contains(strtolower($subject), 'tnb')) {
-                    $billerId = 1;
-                    if ($message->hasAttachments()) {
-                        foreach ($message->getAttachments() as $attachment) {
-                            if (strtolower($attachment->getExtension()) === 'pdf') {
-                                $data = $this->parser->parseTnbEmail($attachment->getContent());
-                                break;
+                    if (str_contains(strtolower($senderEmail), 'tnb.com.my') || str_contains(strtolower($subject), 'tnb')) {
+                        $billerId = 1;
+                        if ($message->hasAttachments()) {
+                            foreach ($message->getAttachments() as $attachment) {
+                                if (strtolower($attachment->getExtension()) === 'pdf') {
+                                    $data = $this->parser->parseTnbEmail($attachment->getContent());
+                                    break;
+                                }
                             }
                         }
-                    } else {
-                        $data = $this->parser->parseTnbEmail($message->getTextBody());
-                    }
-                } elseif (str_contains(strtolower($senderEmail), 'apple.com') || str_contains(strtolower($subject), 'apple')) {
-                    $html = $message->getHTMLBody();
-                    $cleanHtml = html_entity_decode(strip_tags(str_replace(
-                        ['<br>', '<br/>', '</div>', '</p>', '</td>', '</tr>'], " \n ", $html
-                    )));
-                    $body = $cleanHtml." \n ".$message->getTextBody();
-                    $bodyLower = strtolower($body);
 
-                    if (str_contains($bodyLower, 'icloud')) {
-                        $billerId = 4;
-                        $data = $this->parser->parseAppleMusicEmail($body);
-                    } elseif (str_contains($bodyLower, 'apple music')) {
-                        $billerId = 2;
-                        $data = $this->parser->parseAppleMusicEmail($body);
-                    }
-                } elseif (str_contains(strtolower($senderEmail), 'unifi.com.my') || str_contains(strtolower($subject), 'unifi')) {
-                    $billerId = 3;
-                    if ($message->hasAttachments()) {
-                        foreach ($message->getAttachments() as $attachment) {
-                            if (strtolower($attachment->getExtension()) === 'pdf') {
-                                $data = $this->parser->parseUnifiEmail($attachment->getContent());
-                                break;
+                        $data ??= $this->parser->parseTnbEmail((string) $message->getTextBody());
+                    } elseif (str_contains(strtolower($senderEmail), 'apple.com') || str_contains(strtolower($subject), 'apple')) {
+                        $html = $message->getHTMLBody();
+                        $cleanHtml = html_entity_decode(strip_tags(str_replace(
+                            ['<br>', '<br/>', '</div>', '</p>', '</td>', '</tr>'], " \n ", $html
+                        )));
+                        $body = $cleanHtml." \n ".$message->getTextBody();
+                        $bodyLower = strtolower($body);
+
+                        if (str_contains($bodyLower, 'icloud')) {
+                            $billerId = 4;
+                            $data = $this->parser->parseAppleMusicEmail($body);
+                        } elseif (str_contains($bodyLower, 'apple music')) {
+                            $billerId = 2;
+                            $data = $this->parser->parseAppleMusicEmail($body);
+                        }
+                    } elseif (str_contains(strtolower($senderEmail), 'unifi.com.my') || str_contains(strtolower($subject), 'unifi')) {
+                        $billerId = 3;
+                        if ($message->hasAttachments()) {
+                            foreach ($message->getAttachments() as $attachment) {
+                                if (strtolower($attachment->getExtension()) === 'pdf') {
+                                    $data = $this->parser->parseUnifiEmail($attachment->getContent());
+                                    break;
+                                }
                             }
                         }
-                    } else {
-                        $data = $this->parser->parseUnifiEmail($message->getTextBody());
+
+                        $data ??= $this->parser->parseUnifiEmail((string) $message->getTextBody());
                     }
+                } catch (Throwable $exception) {
+                    $summary['skipped_count']++;
+                    $this->logFailure($user->getKey(), $exception);
+                    continue;
                 }
 
                 if (! $data || ! isset($data['amount']) || $data['amount'] <= 0 || ! $billerId || ! in_array($billerId, $activeBillerIds)) {

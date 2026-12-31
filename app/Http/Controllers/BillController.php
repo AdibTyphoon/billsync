@@ -41,6 +41,11 @@ class BillController extends Controller
         $bill = Bill::where('bill_id', $id)
             ->where('user_id', Auth::id())
             ->firstOrFail();
+
+        if ($bill->payment_status === 'paid') {
+            return back()->with('info', 'This bill is already paid.');
+        }
+
         $bill->payment_status = 'paid';
         $bill->paid_at = now();
         $bill->save();

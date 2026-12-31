@@ -25,10 +25,14 @@ class BillerController extends Controller
 
     public function store(Request $request)
     {
+        $validated = $request->validate([
+            'biller_id' => ['required', 'integer', 'exists:billers,biller_id'],
+        ]);
+
         // Semak supaya tak langgan syarikat yang sama dua kali
         $exists = DB::table('user_billers')
             ->where('user_id', Auth::id())
-            ->where('biller_id', $request->biller_id)
+            ->where('biller_id', $validated['biller_id'])
             ->exists();
 
         if ($exists) {
@@ -37,7 +41,7 @@ class BillerController extends Controller
 
         DB::table('user_billers')->insert([
             'user_id' => Auth::id(),
-            'biller_id' => $request->biller_id,
+            'biller_id' => $validated['biller_id'],
             // 'status' => 'pending',
             'status' => 'active',
             'created_at' => now(),
@@ -51,11 +55,13 @@ class BillerController extends Controller
     public function destroy($id)
     {
         // Padam langganan user tanpa usik Master List Admin
-        DB::table('user_billers')
+        $deleted = DB::table('user_billers')
             ->where('id', $id)
             ->where('user_id', Auth::id())
             ->delete();
-            
+
+        abort_if($deleted === 0, 404);
+
         return back()->with('success', 'Biller monitoring successfully stopped!');
     }
 }

@@ -83,6 +83,12 @@ class TelegramService
                 };
                 $this->logFailure($action, $error, $response->status());
 
+                // An explicit rejection is safe to retry. Delivery after a timeout or server error is uncertain.
+                if ($action === 'sendMessage' && $response->json('ok') === false
+                    && ($response->successful() || $response->clientError()) && $response->status() !== 408) {
+                    return ['ok' => false, 'error' => $error, 'rejected' => true];
+                }
+
                 return ['ok' => false, 'error' => $error];
             }
 

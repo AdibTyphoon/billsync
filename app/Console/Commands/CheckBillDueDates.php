@@ -45,9 +45,9 @@ class CheckBillDueDates extends Command
                 continue;
             }
 
-            // Claim each bill before sending. Retain the claim after timeouts too,
-            // since Telegram may have delivered the message despite the timeout.
-            $dueBills = $dueBills->filter(function ($bill) use ($user, $dayStart, $targetDate) {
+            // Claim each bill before sending so concurrent runs cannot send it twice.
+            $claimedAt = now();
+            $dueBills = $dueBills->filter(function ($bill) use ($user, $dayStart, $targetDate, $claimedAt) {
                 return DB::table('bills')
                     ->where('bill_id', $bill->getKey())
                     ->where('user_id', $user->getKey())
@@ -56,7 +56,7 @@ class CheckBillDueDates extends Command
                     ->where(function ($query) use ($dayStart) {
                         $query->whereNull('last_reminded_at')->orWhere('last_reminded_at', '<', $dayStart);
                     })
-                    ->update(['last_reminded_at' => now()]) === 1;
+                    ->update(['last_reminded_at' => $claimedAt]) === 1;
             });
 
             if ($dueBills->isEmpty()) {
@@ -83,6 +83,17 @@ class CheckBillDueDates extends Command
                 $count++;
             } else {
                 $failures++;
+                if ($result['rejected'] ?? false) {
+                    // Restore only this attempt's claims, preserving any later reminder.
+                    foreach ($dueBills as $bill) {
+                        DB::table('bills')
+                            ->where('bill_id', $bill->getKey())
+                            ->where('user_id', $user->getKey())
+                            ->where('last_reminded_at', $claimedAt)
+                            ->update(['last_reminded_at' => $bill->last_reminded_at]);
+                    }
+                }
+
                 if ($result['error'] === 'connection') {
                     $this->warn("Telegram is unreachable. Sent {$count} notifications before stopping.");
 
